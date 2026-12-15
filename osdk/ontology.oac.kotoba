@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isco-8113
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.welldrillingsitecoordination.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isco-8113")
+  (:iri-base "https://itonami.cloud/ns/well-drilling-site-coordination#")
+
+  (class :well-drilling-site-coordination/DrillingSite
+    (:extends [:kotoba/Resource])
+    (:implements [:well-drilling-site-coordination/DomainGovernedArtifact])
+    (:primary-key :well-drilling-site-coordination/siteId)
+    (:required [:well-drilling-site-coordination/siteId :well-drilling-site-coordination/siteName :well-drilling-site-coordination/geologicalZone :well-drilling-site-coordination/permitNumber :well-drilling-site-coordination/isActive :well-drilling-site-coordination/lastSurveyTimestamp])
+    (:invariant "Every state transition on CrewShift, EquipmentOrder, or SafetyConcern must have a corresponding GovernorDecision record before the transitio")
+    (:meaning "Enforces that no scheduling, ordering, or safety-escalation action proceeds without governor approval, maintaining the audit-ledger invarian"))
+
+  (class :well-drilling-site-coordination/CrewShift
+    (:extends [:kotoba/Resource])
+    (:implements [:well-drilling-site-coordination/DomainGovernedArtifact])
+    (:primary-key :well-drilling-site-coordination/shiftId)
+    (:required [:well-drilling-site-coordination/shiftId :well-drilling-site-coordination/crewName :well-drilling-site-coordination/shiftStart :well-drilling-site-coordination/shiftEnd :well-drilling-site-coordination/headcount :well-drilling-site-coordination/isConfirmed :well-drilling-site-coordination/siteId :well-drilling-site-coordination/decisionId])
+    (:invariant "No new CrewShift, SafetyConcern, DrillingLog, or EquipmentOrder may be created for a DrillingSite where isActive is false.")
+    (:meaning "Defines the aggregate boundary for site-scoped operations, ensuring that all child records (shifts, logs, concerns, orders) are consistent w"))
+
+  (class :well-drilling-site-coordination/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:well-drilling-site-coordination/DomainGovernedArtifact])
+    (:primary-key :well-drilling-site-coordination/concernId)
+    (:required [:well-drilling-site-coordination/concernId :well-drilling-site-coordination/hazardType :well-drilling-site-coordination/severityLevel :well-drilling-site-coordination/reportedBy :well-drilling-site-coordination/isResolved :well-drilling-site-coordination/flaggedAt :well-drilling-site-coordination/siteId])
+    (:invariant "Any SafetyConcern with severityLevel equal to 5 must generate a GovernorDecision of type concern-escalation within 60 seconds of flagging.")
+    (:meaning "Governs the automatic escalation path when a SafetyConcern reaches critical severity, ensuring human oversight is triggered."))
+
+  (class :well-drilling-site-coordination/EquipmentOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:well-drilling-site-coordination/DomainGovernedArtifact])
+    (:primary-key :well-drilling-site-coordination/orderId)
+    (:required [:well-drilling-site-coordination/orderId :well-drilling-site-coordination/itemDescription :well-drilling-site-coordination/quantity :well-drilling-site-coordination/estimatedCost :well-drilling-site-coordination/isFulfilled :well-drilling-site-coordination/orderedAt :well-drilling-site-coordination/siteId])
+    (:invariant "Once a DrillingLog is created with isVerified true, no subsequent modification to logContent, depthReached, or loggedAt is permitted.")
+    (:meaning "Ensures that drilling work-records are append-only and tamper-evident, preserving the operator's own operating records as required by the OS"))
+
+  (class :well-drilling-site-coordination/DrillingLog
+    (:extends [:kotoba/Resource])
+    (:implements [:well-drilling-site-coordination/DomainGovernedArtifact])
+    (:primary-key :well-drilling-site-coordination/logId)
+    (:required [:well-drilling-site-coordination/logId :well-drilling-site-coordination/logContent :well-drilling-site-coordination/depthReached :well-drilling-site-coordination/recordedBy :well-drilling-site-coordination/isVerified :well-drilling-site-coordination/loggedAt :well-drilling-site-coordination/siteId])
+    (:invariant "EquipmentOrder.itemDescription must not contain any drilling-operation-authorization keywords; the coordination service orders logistics onl")
+    (:meaning "Defines the scope boundary for equipment and consumables ordering, ensuring the coordination service does not exceed its mandate into drilli"))
+
+  (class :well-drilling-site-coordination/GovernorDecision
+    (:extends [:kotoba/Resource])
+    (:implements [:well-drilling-site-coordination/DomainGovernedArtifact])
+    (:primary-key :well-drilling-site-coordination/decisionId)
+    (:required [:well-drilling-site-coordination/decisionId :well-drilling-site-coordination/decisionType :well-drilling-site-coordination/rationale :well-drilling-site-coordination/isApproved :well-drilling-site-coordination/decidedBy :well-drilling-site-coordination/decidedAt])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An audit-ledger record of a governor-gated decision or approval within the coordination service."))
+
+  (relation :well-drilling-site-coordination/siteHasCrewShift
+    (:from :well-drilling-site-coordination/DrillingSite)
+    (:to :well-drilling-site-coordination/CrewShift)
+    (:foreign-key :well-drilling-site-coordination/siteId))
+
+  (relation :well-drilling-site-coordination/siteHasSafetyConcern
+    (:from :well-drilling-site-coordination/DrillingSite)
+    (:to :well-drilling-site-coordination/SafetyConcern)
+    (:foreign-key :well-drilling-site-coordination/siteId))
+
+  (relation :well-drilling-site-coordination/siteHasDrillingLog
+    (:from :well-drilling-site-coordination/DrillingSite)
+    (:to :well-drilling-site-coordination/DrillingLog)
+    (:foreign-key :well-drilling-site-coordination/siteId))
+
+  (relation :well-drilling-site-coordination/siteHasEquipmentOrder
+    (:from :well-drilling-site-coordination/DrillingSite)
+    (:to :well-drilling-site-coordination/EquipmentOrder)
+    (:foreign-key :well-drilling-site-coordination/siteId))
+
+  (relation :well-drilling-site-coordination/governorDecisionGoverns
+    (:from :well-drilling-site-coordination/GovernorDecision)
+    (:to :well-drilling-site-coordination/CrewShift)
+    (:foreign-key :well-drilling-site-coordination/decisionId))
+
+  (action :well-drilling-site-coordination/flag-safety-concern
+    (:target :well-drilling-site-coordination/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new safety concern record at a drilling site, triggering governor review for potential escalation."))
+
+  (action :well-drilling-site-coordination/approve-crew-shift
+    (:target :well-drilling-site-coordination/CrewShift)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Governs approval of a proposed crew shift assignment, recording the decision in the audit ledger."))
+
+  (action :well-drilling-site-coordination/place-equipment-order
+    (:target :well-drilling-site-coordination/EquipmentOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Submits a new equipment or consumables order for a drilling site, pending governor approval."))
+
+  (action :well-drilling-site-coordination/record-drilling-log
+    (:target :well-drilling-site-coordination/DrillingLog)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends a new drilling work-record entry to a site's log, capturing depth and operational notes."))
+
+  (action :well-drilling-site-coordination/resolve-safety-concern
+    (:target :well-drilling-site-coordination/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a previously flagged safety concern as resolved after corrective action has been verified."))
+
+)
